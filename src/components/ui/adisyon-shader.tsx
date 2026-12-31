@@ -128,6 +128,21 @@ void main() {
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }`;
 
+const LIGHT_COLORS = new Float32Array([
+  0.0117647, 0.1098039, 0.1490196,
+  0.1058824, 0.4235294, 0.6588235,
+  0.3529412, 0.8235294, 0.9568627,
+  0.9176471, 0.9764706, 1,
+]);
+
+// Deep obsidian -> midnight navy-teal -> luminous cyan-aqua for dark mode hero/footer
+const DARK_COLORS = new Float32Array([
+  0.0078, 0.0196, 0.0392,
+  0.0235, 0.1137, 0.1725,
+  0.0471, 0.3686, 0.4784,
+  0.1333, 0.8275, 0.9333,
+]);
+
 interface ShaderBackgroundProps {
   className?: string;
 }
@@ -139,177 +154,166 @@ export const ShaderBackground: React.FC<ShaderBackgroundProps> = ({ className = 
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    let disposeGl: (() => void) | null = null;
-    let isLightTheme = () => document.documentElement.dataset.theme === 'light';
+    const gl = canvas.getContext('webgl', {
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power',
+    });
+    if (!gl) return;
 
-    const initGl = () => {
-      if (disposeGl) return;
+    const compile = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    };
 
-      const gl = canvas.getContext('webgl', {
-        antialias: false,
-        alpha: false,
-        depth: false,
-        stencil: false,
-        powerPreference: 'low-power',
-      });
-      if (!gl) return;
+    const vertex = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fragment = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    const program = gl.createProgram();
+    if (!vertex || !fragment || !program) return;
 
-      const compile = (type: number, source: string) => {
-        const shader = gl.createShader(type);
-        if (!shader) return null;
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-          gl.deleteShader(shader);
-          return null;
-        }
-        return shader;
-      };
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      return;
+    }
+    gl.useProgram(program);
 
-      const vertex = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
-      const fragment = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-      const program = gl.createProgram();
-      if (!vertex || !fragment || !program) return;
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-      gl.attachShader(program, vertex);
-      gl.attachShader(program, fragment);
-      gl.linkProgram(program);
-      gl.deleteShader(vertex);
-      gl.deleteShader(fragment);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        gl.deleteProgram(program);
+    const position = gl.getAttribLocation(program, 'a_position');
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+
+    const locations = {
+      colors: gl.getUniformLocation(program, 'u_colors'),
+      scene: gl.getUniformLocation(program, 'u_scene'),
+      shape: gl.getUniformLocation(program, 'u_shape'),
+      surface: gl.getUniformLocation(program, 'u_surface'),
+      finish: gl.getUniformLocation(program, 'u_finish'),
+      transform: gl.getUniformLocation(program, 'u_transform'),
+      offset: gl.getUniformLocation(program, 'u_offset'),
+    };
+
+    const applyThemeUniforms = () => {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      gl.uniform3fv(locations.colors, isLight ? LIGHT_COLORS : DARK_COLORS);
+      gl.uniform4f(locations.shape, 2, 0.54, isLight ? 0.042 : 0.065, 1.536);
+      gl.uniform4f(locations.surface, isLight ? 1.158 : 1.18, isLight ? 1 : 1.05, 0, 0);
+      gl.uniform4f(locations.finish, isLight ? 0.21 : 0.34, 0.002, isLight ? 0.101 : 0.06, 0);
+      gl.uniform4f(locations.transform, 4012, 5.6549, isLight ? 0.116 : 0.18, 0);
+      gl.uniform2f(locations.offset, isLight ? 0.11 : 0.08, isLight ? -0.19 : -0.12);
+    };
+
+    let frame = 0;
+    let visible = true;
+    let pageVisible = !document.hidden;
+    const startedAt = performance.now();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let lastDraw = 0;
+    const minFrameGap = 1000 / 30; // Smooth 30fps soft gradient keeps GPU usage low
+
+    const drawFrame = (elapsed: number) => {
+      if (!canvas.width || !canvas.height) return;
+      gl.uniform4f(locations.scene, canvas.width, canvas.height, elapsed, 4);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.25);
+      const width = Math.max(1, Math.round(rect.width * ratio));
+      const height = Math.max(1, Math.round(rect.height * ratio));
+      // Soft shader gradients stay crisp at ~650k pixels and run 3x faster
+      const scale = Math.min(1, Math.sqrt(650_000 / Math.max(1, width * height)));
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+
+    const render = (now: number) => {
+      if (!visible || !pageVisible) {
+        frame = 0;
         return;
       }
-      gl.useProgram(program);
+      if (reducedMotion || now - lastDraw >= minFrameGap) {
+        lastDraw = now;
+        const elapsed = reducedMotion ? 0 : ((now - startedAt) / 1000) * -0.727;
+        drawFrame(elapsed);
+      }
+      if (!reducedMotion) frame = requestAnimationFrame(render);
+    };
 
-      const buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-
-      const position = gl.getAttribLocation(program, 'a_position');
-      gl.enableVertexAttribArray(position);
-      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-
-      const locations = {
-        colors: gl.getUniformLocation(program, 'u_colors'),
-        scene: gl.getUniformLocation(program, 'u_scene'),
-        shape: gl.getUniformLocation(program, 'u_shape'),
-        surface: gl.getUniformLocation(program, 'u_surface'),
-        finish: gl.getUniformLocation(program, 'u_finish'),
-        transform: gl.getUniformLocation(program, 'u_transform'),
-        offset: gl.getUniformLocation(program, 'u_offset'),
-      };
-
-      gl.uniform3fv(locations.colors, new Float32Array([
-        0.0117647, 0.1098039, 0.1490196,
-        0.1058824, 0.4235294, 0.6588235,
-        0.3529412, 0.8235294, 0.9568627,
-        0.9176471, 0.9764706, 1,
-      ]));
-      gl.uniform4f(locations.shape, 2, 0.54, 0.042, 1.536);
-      gl.uniform4f(locations.surface, 1.158, 1, 0, 0);
-      gl.uniform4f(locations.finish, 0.21, 0.002, 0.101, 0);
-      gl.uniform4f(locations.transform, 4012, 5.6549, 0.116, 0);
-      gl.uniform2f(locations.offset, 0.11, -0.19);
-
-      let frame = 0;
-      let visible = true;
-      let pageVisible = !document.hidden;
-      const startedAt = performance.now();
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let lastDraw = 0;
-      const minFrameGap = 1000 / 30; // Smooth 30fps soft gradient cuts GPU load in half with identical look
-
-      const resize = () => {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
-        const ratio = Math.min(window.devicePixelRatio || 1, 1.25);
-        const width = Math.max(1, Math.round(rect.width * ratio));
-        const height = Math.max(1, Math.round(rect.height * ratio));
-        // Soft shader gradients remain indistinguishable at ~650k pixels and run 3x faster
-        const scale = Math.min(1, Math.sqrt(650_000 / Math.max(1, width * height)));
-        canvas.width = Math.max(1, Math.round(width * scale));
-        canvas.height = Math.max(1, Math.round(height * scale));
-        gl.viewport(0, 0, canvas.width, canvas.height);
-      };
-
-      const render = (now: number) => {
-        if (!visible || !pageVisible || !isLightTheme()) {
-          frame = 0;
-          return;
-        }
-        if (reducedMotion || now - lastDraw >= minFrameGap) {
-          lastDraw = now;
-          const elapsed = reducedMotion ? 0 : ((now - startedAt) / 1000) * -0.727;
-          gl.uniform4f(locations.scene, canvas.width, canvas.height, elapsed, 4);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-        }
-        if (!reducedMotion) frame = requestAnimationFrame(render);
-      };
-
-      const startLoop = () => {
-        if (!frame && visible && pageVisible && isLightTheme()) {
-          resize();
-          frame = requestAnimationFrame(render);
-        }
-      };
-
-      const stopLoop = () => {
-        if (frame) {
-          cancelAnimationFrame(frame);
-          frame = 0;
-        }
-      };
-
-      const resizeObserver = new ResizeObserver(() => {
+    const startLoop = () => {
+      if (!frame && visible && pageVisible) {
         resize();
-        if (reducedMotion && visible && pageVisible && isLightTheme()) {
-          gl.uniform4f(locations.scene, canvas.width, canvas.height, 0, 4);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-        }
-      });
-      resizeObserver.observe(canvas);
+        drawFrame(reducedMotion ? 0 : ((performance.now() - startedAt) / 1000) * -0.727);
+        if (!reducedMotion) frame = requestAnimationFrame(render);
+      }
+    };
 
-      const intersectionObserver = new IntersectionObserver(([entry]) => {
-        visible = entry?.isIntersecting ?? true;
-        if (visible) startLoop();
-        else stopLoop();
-      });
-      intersectionObserver.observe(canvas);
+    const stopLoop = () => {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
 
-      const handleVisibility = () => {
-        pageVisible = !document.hidden;
-        if (pageVisible) startLoop();
-        else stopLoop();
-      };
-      document.addEventListener('visibilitychange', handleVisibility);
-
+    const resizeObserver = new ResizeObserver(() => {
       resize();
-      startLoop();
+      if (reducedMotion && visible && pageVisible) drawFrame(0);
+    });
+    resizeObserver.observe(canvas);
 
-      disposeGl = () => {
-        stopLoop();
-        resizeObserver.disconnect();
-        intersectionObserver.disconnect();
-        document.removeEventListener('visibilitychange', handleVisibility);
-        gl.deleteBuffer(buffer);
-        gl.deleteProgram(program);
-        disposeGl = null;
-      };
-    };
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? true;
+      if (visible) startLoop();
+      else stopLoop();
+    });
+    intersectionObserver.observe(canvas);
 
-    const syncTheme = () => {
-      if (isLightTheme()) initGl();
-      else disposeGl?.();
-    };
-
-    const themeObserver = new MutationObserver(syncTheme);
+    const themeObserver = new MutationObserver(() => {
+      applyThemeUniforms();
+      if (visible && pageVisible) {
+        drawFrame(reducedMotion ? 0 : ((performance.now() - startedAt) / 1000) * -0.727);
+      }
+    });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    syncTheme();
+
+    const handleVisibility = () => {
+      pageVisible = !document.hidden;
+      if (pageVisible) startLoop();
+      else stopLoop();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    applyThemeUniforms();
+    resize();
+    startLoop();
 
     return () => {
+      stopLoop();
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
       themeObserver.disconnect();
-      disposeGl?.();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
     };
   }, []);
 

@@ -4,13 +4,8 @@ import { MessageSquare, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { FOOTER_CONTENT } from '../data/content';
 import { ShaderBackground } from './ui/adisyon-shader';
 
-const HLS_URL = 'https://stream.mux.com/Aa02T7oM1wH5Mk5EEVDYhbZ1ChcdhRsS2m1NYyx4Ua1g.m3u8';
-
 export const ContactFooter: React.FC = () => {
   const [whatsAppUrl, setWhatsAppUrl] = useState('');
-  const [videoReady, setVideoReady] = useState(false);
-  const footerRef = useRef<HTMLElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const marqueeTrackRef = useRef<HTMLDivElement | null>(null);
   const marqueeTimelineRef = useRef<gsap.core.Tween | null>(null);
 
@@ -25,95 +20,6 @@ export const ContactFooter: React.FC = () => {
       .catch(() => {});
     return () => {
       active = false;
-    };
-  }, []);
-
-  // Background Video Setup (only loads when footer nears viewport in dark mode)
-  useEffect(() => {
-    const video = videoRef.current;
-    const footer = footerRef.current;
-    if (!video || !footer) return;
-
-    let cancelled = false;
-    let initialized = false;
-    let isNear = false;
-    let isVisible = false;
-    let hls: { destroy: () => void } | null = null;
-
-    const isDarkTheme = () => document.documentElement.dataset.theme !== 'light';
-
-    const playIfAllowed = () => {
-      if (isDarkTheme() && isVisible && !document.hidden) {
-        video.play().catch(() => {});
-      }
-    };
-
-    const setupHls = async () => {
-      if (initialized || cancelled || !isDarkTheme() || !isNear) return;
-      initialized = true;
-
-      if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = HLS_URL;
-        video.addEventListener('loadedmetadata', playIfAllowed, { once: true });
-        return;
-      }
-
-      const { default: Hls } = await import('hls.js');
-      if (cancelled || !isDarkTheme() || !Hls.isSupported()) return;
-
-      const instance = new Hls({
-        capLevelToPlayerSize: true,
-        autoStartLoad: true,
-        maxBufferLength: 10,
-        maxMaxBufferLength: 20,
-      });
-      hls = instance;
-      instance.loadSource(HLS_URL);
-      instance.attachMedia(video);
-      instance.on(Hls.Events.MANIFEST_PARSED, playIfAllowed);
-    };
-
-    const loadObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          isNear = true;
-          void setupHls();
-        }
-      },
-      { rootMargin: '400px' },
-    );
-    loadObserver.observe(footer);
-
-    const playObserver = new IntersectionObserver(([entry]) => {
-      isVisible = entry?.isIntersecting ?? false;
-      if (isVisible) playIfAllowed();
-      else video.pause();
-    });
-    playObserver.observe(footer);
-
-    const themeObserver = new MutationObserver(() => {
-      if (isDarkTheme()) {
-        if (isNear && !initialized) void setupHls();
-        else playIfAllowed();
-      } else {
-        video.pause();
-      }
-    });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
-    const handleVisibility = () => {
-      if (document.hidden || !isVisible || !isDarkTheme()) video.pause();
-      else playIfAllowed();
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      cancelled = true;
-      loadObserver.disconnect();
-      playObserver.disconnect();
-      themeObserver.disconnect();
-      document.removeEventListener('visibilitychange', handleVisibility);
-      hls?.destroy();
     };
   }, []);
 
@@ -162,23 +68,11 @@ export const ContactFooter: React.FC = () => {
   const marqueeText = Array(4).fill(FOOTER_CONTENT.marquee).join('');
 
   return (
-    <footer ref={footerRef} aria-label="Footer" className="site-footer relative bg-bg pt-20 pb-12 overflow-hidden border-t border-stroke/50 z-10">
-      {/* 1. Background HLS Video (Flipped vertically using scale-y-[-1], dark overlay) */}
+    <footer aria-label="Footer" className="site-footer relative bg-bg pt-20 pb-12 overflow-hidden border-t border-stroke/50 z-10">
+      {/* 1. Animated Shader Background (Mirrored vertically using scale-y-[-1]) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
-        <ShaderBackground className="theme-adisyon-shader absolute inset-0 h-full w-full" />
-        <video
-          ref={videoRef}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="none"
-          onPlaying={() => setVideoReady(true)}
-          className={`absolute top-1/2 left-1/2 min-w-full min-h-full object-cover -translate-x-1/2 -translate-y-1/2 scale-y-[-1] transition-opacity duration-700 ${
-            videoReady ? 'opacity-75' : 'opacity-0'
-          }`}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/62 to-black/75" />
+        <ShaderBackground className="theme-adisyon-shader absolute inset-0 h-full w-full scale-y-[-1]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/42 to-black/70" />
         <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-bg to-transparent" />
       </div>
 

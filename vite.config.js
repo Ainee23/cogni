@@ -69,9 +69,6 @@ export default defineConfig(({ mode }) => {
           if (id.includes('node_modules/gsap/')) {
             return 'gsap-vendor';
           }
-          if (id.includes('node_modules/hls.js/')) {
-            return 'hls-vendor';
-          }
         },
       },
     },

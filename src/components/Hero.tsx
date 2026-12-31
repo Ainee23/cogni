@@ -1,10 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { Bot, Zap, TrendingUp, FileSpreadsheet, BarChart3, HeartHandshake } from 'lucide-react';
 import { HERO_CONTENT } from '../data/content';
 import { ShaderBackground } from './ui/adisyon-shader';
-
-const HLS_URL = 'https://stream.mux.com/Aa02T7oM1wH5Mk5EEVDYhbZ1ChcdhRsS2m1NYyx4Ua1g.m3u8';
 
 interface HeroProps {
   onSelectService?: (serviceId: string) => void;
@@ -21,86 +19,6 @@ const serviceIcons: Record<string, React.ReactNode> = {
 
 export const Hero: React.FC<HeroProps> = ({ onSelectService }) => {
   const heroRef = useRef<HTMLElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [videoReady, setVideoReady] = useState(false);
-
-  // Background Video HLS Setup (lazy-loaded only in dark mode, paused offscreen)
-  useEffect(() => {
-    const video = videoRef.current;
-    const section = heroRef.current;
-    if (!video || !section) return;
-
-    let cancelled = false;
-    let initialized = false;
-    let isVisible = true;
-    let hls: { destroy: () => void } | null = null;
-
-    const isDarkTheme = () => document.documentElement.dataset.theme !== 'light';
-
-    const playIfAllowed = () => {
-      if (isDarkTheme() && isVisible && !document.hidden) {
-        video.play().catch(() => {});
-      }
-    };
-
-    const setupHls = async () => {
-      if (initialized || cancelled || !isDarkTheme()) return;
-      initialized = true;
-
-      if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = HLS_URL;
-        video.addEventListener('loadedmetadata', playIfAllowed, { once: true });
-        return;
-      }
-
-      const { default: Hls } = await import('hls.js');
-      if (cancelled || !isDarkTheme() || !Hls.isSupported()) return;
-
-      const instance = new Hls({
-        capLevelToPlayerSize: true,
-        autoStartLoad: true,
-        maxBufferLength: 10,
-        maxMaxBufferLength: 20,
-      });
-      hls = instance;
-      instance.loadSource(HLS_URL);
-      instance.attachMedia(video);
-      instance.on(Hls.Events.MANIFEST_PARSED, playIfAllowed);
-    };
-
-    const handleVisibility = () => {
-      if (document.hidden || !isVisible || !isDarkTheme()) video.pause();
-      else playIfAllowed();
-    };
-
-    const io = new IntersectionObserver(([entry]) => {
-      isVisible = entry?.isIntersecting ?? true;
-      if (isVisible) playIfAllowed();
-      else video.pause();
-    });
-    io.observe(section);
-
-    const themeObserver = new MutationObserver(() => {
-      if (isDarkTheme()) {
-        if (!initialized) void setupHls();
-        else playIfAllowed();
-      } else {
-        video.pause();
-      }
-    });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    void setupHls();
-
-    return () => {
-      cancelled = true;
-      io.disconnect();
-      themeObserver.disconnect();
-      document.removeEventListener('visibilitychange', handleVisibility);
-      hls?.destroy();
-    };
-  }, []);
 
   // GSAP Reveal Animation (pure GPU opacity + transform — no blur filter lag)
   useEffect(() => {
@@ -141,22 +59,10 @@ export const Hero: React.FC<HeroProps> = ({ onSelectService }) => {
       ref={heroRef}
       className="hero-viewport relative flex w-full min-h-[100svh] flex-col items-center justify-center overflow-hidden bg-bg pt-24 pb-16 px-4"
     >
-      {/* Background Video Layer */}
+      {/* Animated Shader Background Layer (works instantly in both dark & light themes) */}
       <div className="hero-media absolute inset-0 overflow-hidden pointer-events-none z-0">
         <ShaderBackground className="theme-adisyon-shader absolute inset-0 h-full w-full" />
-        <video
-          ref={videoRef}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="none"
-          onPlaying={() => setVideoReady(true)}
-          className={`hero-background-video absolute left-1/2 top-1/2 min-h-full min-w-full -translate-x-1/2 -translate-y-1/2 object-cover transition-opacity duration-700 ${
-            videoReady ? 'opacity-90' : 'opacity-0'
-          }`}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-bg/95" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-bg/95" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-bg to-transparent" />
       </div>
 
