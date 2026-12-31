@@ -479,14 +479,48 @@ p {
 
 /* Lock the original dark presentation so light-theme artwork cannot leak across. */
 :root[data-theme='dark'] .hero-viewport {
-  background: #02050a !important;
+  background: #07090f !important;
 }
 
 :root[data-theme='dark'] .hero-media {
+  background: #07090f;
+}
+
+:root[data-theme='dark'] .hero-cosmic-fallback {
+  display: block;
   background:
-    radial-gradient(circle at 50% 0%, rgba(19, 230, 208, .22), transparent 42%),
-    radial-gradient(circle at 20% 70%, rgba(14, 165, 233, .14), transparent 45%),
-    linear-gradient(180deg, #040d16 0%, #02050a 78%);
+    radial-gradient(ellipse at 30% 30%, #1c3550 0, transparent 55%),
+    radial-gradient(ellipse at 75% 65%, #2a1f4d 0, transparent 55%),
+    #07090f;
+}
+
+:root[data-theme='dark'] .hero-cosmic-video {
+  display: block;
+}
+
+:root[data-theme='dark'] .hero-light-shader {
+  display: none;
+}
+
+:root[data-theme='dark'] .hero-cosmic-overlay {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme='dark'] .hero-bottom-fade {
+  background: linear-gradient(to top, hsl(var(--bg)), transparent);
+}
+
+:root[data-theme='light'] .hero-cosmic-fallback,
+:root[data-theme='light'] .hero-cosmic-video {
+  display: none;
+}
+
+:root[data-theme='light'] .hero-cosmic-overlay {
+  background: transparent;
+}
+
+:root[data-theme='light'] .hero-bottom-fade {
+  background: linear-gradient(to top, rgba(3, 28, 38, 0.55), transparent);
 }
 
 :root[data-theme='dark'] .hero-media::before,

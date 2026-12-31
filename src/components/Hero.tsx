@@ -1,8 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Bot, Zap, TrendingUp, FileSpreadsheet, BarChart3, HeartHandshake } from 'lucide-react';
 import { HERO_CONTENT } from '../data/content';
 import { ShaderBackground } from './ui/adisyon-shader';
+
+const COSMIC_VIDEO_URL =
+  'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261218_054309_b09a4384-16cb-4fdf-86fe-cf74feff578e.mp4';
 
 interface HeroProps {
   onSelectService?: (serviceId: string) => void;
@@ -19,6 +22,55 @@ const serviceIcons: Record<string, React.ReactNode> = {
 
 export const Hero: React.FC<HeroProps> = ({ onSelectService }) => {
   const heroRef = useRef<HTMLElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
+
+  // Dark-mode cosmic MP4 video setup (progressive streaming, zero download in light mode, paused offscreen)
+  useEffect(() => {
+    const video = videoRef.current;
+    const section = heroRef.current;
+    if (!video || !section) return;
+
+    let isVisible = true;
+    const isDarkTheme = () => document.documentElement.dataset.theme !== 'light';
+
+    const syncPlayback = () => {
+      if (!isDarkTheme()) {
+        video.pause();
+        return;
+      }
+      if (!video.src) {
+        video.src = COSMIC_VIDEO_URL;
+        video.load();
+      }
+      if (video.readyState >= 2) {
+        setVideoReady(true);
+      }
+      if (isVisible && !document.hidden) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    };
+
+    const io = new IntersectionObserver(([entry]) => {
+      isVisible = entry?.isIntersecting ?? true;
+      syncPlayback();
+    });
+    io.observe(section);
+
+    const themeObserver = new MutationObserver(syncPlayback);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    document.addEventListener('visibilitychange', syncPlayback);
+    syncPlayback();
+
+    return () => {
+      io.disconnect();
+      themeObserver.disconnect();
+      document.removeEventListener('visibilitychange', syncPlayback);
+    };
+  }, []);
 
   // GSAP Reveal Animation (pure GPU opacity + transform — no blur filter lag)
   useEffect(() => {
@@ -59,11 +111,28 @@ export const Hero: React.FC<HeroProps> = ({ onSelectService }) => {
       ref={heroRef}
       className="hero-viewport relative flex w-full min-h-[100svh] flex-col items-center justify-center overflow-hidden bg-bg pt-24 pb-16 px-4"
     >
-      {/* Animated Shader Background Layer (works instantly in both dark & light themes) */}
+      {/* Background Layer: Cosmic MP4 video in dark mode, Adisyon WebGL shader in light mode */}
       <div className="hero-media absolute inset-0 overflow-hidden pointer-events-none z-0">
-        <ShaderBackground className="theme-adisyon-shader absolute inset-0 h-full w-full" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-bg/95" />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-bg to-transparent" />
+        <div className="hero-cosmic-fallback absolute inset-0" aria-hidden="true" />
+        <video
+          ref={videoRef}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          onCanPlay={() => setVideoReady(true)}
+          onPlaying={() => setVideoReady(true)}
+          className={`hero-cosmic-video absolute left-1/2 top-1/2 min-h-full min-w-full -translate-x-1/2 -translate-y-1/2 object-cover transition-opacity duration-700 ${
+            videoReady ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        <ShaderBackground
+          enableInDark={false}
+          className="theme-adisyon-shader hero-light-shader absolute inset-0 h-full w-full"
+        />
+        <div className="hero-cosmic-overlay absolute inset-0" />
+        <div className="hero-bottom-fade absolute inset-x-0 bottom-0 h-48" />
       </div>
 
       <div className="hero-content relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center text-center">
