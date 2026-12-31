@@ -234,13 +234,13 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
             >
               <div>
                 <h3
-                  className="font-bold text-white tracking-tight"
+                  className="trainer-carousel-name font-bold text-white tracking-tight"
                   style={{ color: colorName, fontSize: fontSizeName }}
                 >
                   {activeTestimonial.name}
                 </h3>
                 <p
-                  className="font-mono text-cyan-400 uppercase text-sm tracking-wider mt-1"
+                  className="trainer-carousel-designation font-mono text-cyan-400 uppercase text-sm tracking-wider mt-1"
                   style={{ color: colorDesignation, fontSize: fontSizeDesignation }}
                 >
                   {activeTestimonial.designation}
@@ -248,7 +248,7 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
               </div>
 
               <motion.p
-                className="leading-relaxed font-light text-slate-200"
+                className="trainer-carousel-quote leading-relaxed font-light text-slate-200"
                 style={{ color: colorTestimony, fontSize: fontSizeQuote }}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -295,7 +295,7 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
             <div className="flex items-center gap-3">
               <button
-                className="w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300 border border-cyan-500/30 hover:scale-105 active:scale-95"
+                className="trainer-carousel-arrow w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300 border border-cyan-500/30 hover:scale-105 active:scale-95"
                 onClick={handlePrev}
                 style={{
                   backgroundColor: hoverPrev ? colorArrowHoverBg : colorArrowBg,
@@ -307,7 +307,7 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
                 <FaArrowLeft size={18} color={colorArrowFg} />
               </button>
               <button
-                className="w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300 border border-cyan-500/30 hover:scale-105 active:scale-95"
+                className="trainer-carousel-arrow w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300 border border-cyan-500/30 hover:scale-105 active:scale-95"
                 onClick={handleNext}
                 style={{
                   backgroundColor: hoverNext ? colorArrowHoverBg : colorArrowBg,
