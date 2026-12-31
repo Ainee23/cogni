@@ -50,21 +50,44 @@ export const WhyChooseUsSection: React.FC = () => {
     }
   };
 
-  // Advance one card automatically on every screen size.
+  // Advance one card automatically only while visible & tab active.
   useEffect(() => {
     const carousel = carouselRef.current;
     if (!carousel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    let intervalId: ReturnType<typeof setInterval>;
+    let isVisible = false;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
     const start = () => {
-      clearInterval(intervalId);
-      intervalId = setInterval(() => slideByOneCard(1), 3600);
+      if (!intervalId && isVisible && !document.hidden) {
+        intervalId = setInterval(() => slideByOneCard(1), 3600);
+      }
     };
 
-    start();
+    const stop = () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const io = new IntersectionObserver(([entry]) => {
+      isVisible = entry?.isIntersecting ?? false;
+      if (isVisible) start();
+      else stop();
+    });
+    io.observe(carousel);
+
+    const handleVisibility = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      clearInterval(intervalId);
+      stop();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 

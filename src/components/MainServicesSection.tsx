@@ -115,14 +115,12 @@ const BentoServiceCard: React.FC<{
         style={{ x: isMobile ? 0 : imageX, y: isMobile ? 0 : imageY }}
         className="absolute inset-0 z-0 overflow-hidden"
       >
-        <motion.img
+        <img
           src={card.image}
           alt={card.title}
           loading="lazy"
           decoding="async"
-          animate={{ scale: [1, 1.06, 1] }}
-          transition={{ duration: 24, repeat: Infinity, ease: 'easeInOut' }}
-          className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105 filter contrast-[1.05]"
+          className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 filter contrast-[1.05]"
         />
         {/* Dark Gradient Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#03070d]/95 via-[#040910]/45 to-black/10" />
@@ -281,20 +279,51 @@ export const MainServicesSection: React.FC<MainServicesSectionProps> = ({
     },
   ];
 
-  // Mobile Auto-Scroll Interval
+  // Mobile Auto-Scroll Interval (paused offscreen or when tab hidden)
   useEffect(() => {
     const el = mobileScrollRef.current;
     if (!el || window.innerWidth >= 768) return;
 
-    const autoScroll = setInterval(() => {
-      if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 10) {
-        el.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        el.scrollBy({ left: 300, behavior: 'smooth' });
-      }
-    }, 4500);
+    let isVisible = false;
+    let autoScroll: ReturnType<typeof setInterval> | null = null;
 
-    return () => clearInterval(autoScroll);
+    const start = () => {
+      if (!autoScroll && isVisible && !document.hidden) {
+        autoScroll = setInterval(() => {
+          if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 10) {
+            el.scrollTo({ left: 0, behavior: 'smooth' });
+          } else {
+            el.scrollBy({ left: 300, behavior: 'smooth' });
+          }
+        }, 4500);
+      }
+    };
+
+    const stop = () => {
+      if (autoScroll) {
+        clearInterval(autoScroll);
+        autoScroll = null;
+      }
+    };
+
+    const io = new IntersectionObserver(([entry]) => {
+      isVisible = entry?.isIntersecting ?? false;
+      if (isVisible) start();
+      else stop();
+    });
+    io.observe(el);
+
+    const handleVisibility = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      stop();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   const scrollMobile = (dir: 'left' | 'right') => {
@@ -310,9 +339,18 @@ export const MainServicesSection: React.FC<MainServicesSectionProps> = ({
     >
       {/* ── Background Animations: Subtle Ambient Glow & Grid ── */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-        <div className="absolute -left-48 top-24 h-[620px] w-[620px] rounded-full bg-cyan-400/[0.035] blur-[150px]" />
-        <div className="absolute -right-48 bottom-10 h-[680px] w-[680px] rounded-full bg-violet-600/[0.03] blur-[170px]" />
-        <div className="absolute left-1/2 top-1/2 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-500/[0.018] blur-[160px]" />
+        <div
+          className="absolute -left-48 top-24 h-[620px] w-[620px] rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(34,211,238,0.06) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute -right-48 bottom-10 h-[680px] w-[680px] rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(124,58,237,0.05) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute left-1/2 top-1/2 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(59,130,246,0.035) 0%, transparent 70%)' }}
+        />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(83,238,223,0.08)_1px,transparent_1px)] bg-[size:32px_32px] opacity-60" />
         <div className="absolute inset-x-[8%] top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/45 to-transparent shadow-[0_0_12px_rgba(19,230,208,.16)]" />
         <div className="absolute left-1/2 top-24 -translate-x-1/2 text-[clamp(5rem,15vw,14rem)] font-semibold tracking-[-.08em] text-white/[0.018]">

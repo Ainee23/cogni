@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import {
   MessageSquareQuote,
@@ -19,13 +19,14 @@ interface TestimonialsColumnProps {
   duration: number;
   className?: string;
   reverse?: boolean;
+  isActive?: boolean;
 }
 
 const TestimonialCard: React.FC<{ item: TestimonialItem }> = ({ item }) => {
   const [imgError, setImgError] = useState(false);
 
   return (
-    <article className="group relative rounded-3xl border border-white/10 bg-[#071018]/90 p-6 md:p-7 shadow-[0_18px_55px_rgba(0,0,0,.35)] backdrop-blur-xl transition-all duration-300 hover:border-cyan-400/40 hover:shadow-[0_20px_60px_rgba(6,182,212,0.15)]">
+    <article className="group relative rounded-3xl border border-white/10 bg-[#071018]/95 p-6 md:p-7 shadow-[0_18px_55px_rgba(0,0,0,.35)] transition-all duration-300 hover:border-cyan-400/40 hover:shadow-[0_20px_60px_rgba(6,182,212,0.15)]">
       {/* Top row: Service badge & 5 Stars */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {item.service ? (
@@ -147,6 +148,7 @@ const TestimonialsColumn: React.FC<TestimonialsColumnProps> = ({
   duration,
   className = '',
   reverse = false,
+  isActive = true,
 }) => {
   const reduceMotion = useReducedMotion();
   const items = testimonials.length > 0 ? testimonials : TESTIMONIALS_CONTENT.testimonials;
@@ -156,8 +158,8 @@ const TestimonialsColumn: React.FC<TestimonialsColumnProps> = ({
   return (
     <div className={`min-w-0 flex-1 ${className}`}>
       <motion.div
-        className="flex flex-col gap-5 pb-5"
-        animate={reduceMotion ? undefined : { y: reverse ? ['-50%', '0%'] : ['0%', '-50%'] }}
+        className="flex flex-col gap-5 pb-5 will-change-transform"
+        animate={reduceMotion || !isActive ? undefined : { y: reverse ? ['-50%', '0%'] : ['0%', '-50%'] }}
         transition={{
           duration,
           repeat: Infinity,
@@ -192,6 +194,18 @@ export const TestimonialsSection: React.FC = () => {
 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => {
+      setIsVisible(entry?.isIntersecting ?? false);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -227,6 +241,7 @@ export const TestimonialsSection: React.FC = () => {
 
   return (
     <section
+      ref={sectionRef}
       id="testimonials"
       className="relative z-10 overflow-hidden border-t border-stroke/40 bg-[#05090e] py-20 md:py-28"
     >
@@ -235,8 +250,16 @@ export const TestimonialsSection: React.FC = () => {
         className="pointer-events-none absolute inset-0 opacity-[0.035] bg-[linear-gradient(rgba(255,255,255,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.12)_1px,transparent_1px)] bg-[size:42px_42px]"
         aria-hidden="true"
       />
-      <div className="pointer-events-none absolute left-1/2 top-0 h-96 w-[48rem] -translate-x-1/2 rounded-full bg-cyan-500/[0.025] blur-[130px]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -bottom-40 -right-32 h-96 w-96 rounded-full bg-blue-700/[0.025] blur-[120px]" aria-hidden="true" />
+      <div
+        className="pointer-events-none absolute left-1/2 top-0 h-96 w-[48rem] -translate-x-1/2 rounded-full"
+        style={{ background: 'radial-gradient(circle, rgba(6,182,212,0.06) 0%, transparent 70%)' }}
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute -bottom-40 -right-32 h-96 w-96 rounded-full"
+        style={{ background: 'radial-gradient(circle, rgba(29,78,216,0.06) 0%, transparent 70%)' }}
+        aria-hidden="true"
+      />
 
       {/* Floating Toast Notification */}
       <AnimatePresence>
@@ -315,16 +338,18 @@ export const TestimonialsSection: React.FC = () => {
 
         {/* Moving 3D Testimonials Wall */}
         <div className="relative mx-auto mt-12 flex h-[680px] max-w-6xl justify-center gap-5 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)] md:mt-16 md:h-[720px]">
-          <TestimonialsColumn testimonials={testimonials} duration={19} />
+          <TestimonialsColumn testimonials={testimonials} duration={19} isActive={isVisible} />
           <TestimonialsColumn
             testimonials={secondColumn}
             duration={23}
             reverse
+            isActive={isVisible}
             className="hidden md:block"
           />
           <TestimonialsColumn
             testimonials={thirdColumn}
             duration={21}
+            isActive={isVisible}
             className="hidden lg:block"
           />
         </div>

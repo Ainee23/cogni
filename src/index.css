@@ -325,8 +325,8 @@ p {
 }
 
 :root[data-theme='light'] .starfield-sections > .sticky canvas {
-  opacity: .035;
-  filter: invert(1);
+  opacity: .55;
+  filter: none;
 }
 
 :root[data-theme='light'] .starfield-sections section::before {
@@ -456,7 +456,6 @@ p {
     radial-gradient(circle at 15% 74%, rgba(165, 243, 252, .5), transparent 32rem),
     radial-gradient(circle at 85% 90%, rgba(216, 180, 254, .48), transparent 36rem),
     linear-gradient(135deg, #f0f9ff 0%, #faf5ff 46%, #fdf2f8 100%);
-  background-attachment: fixed;
 }
 
 :root[data-theme='light'] .starfield-sections section {
@@ -469,8 +468,8 @@ p {
 }
 
 :root[data-theme='light'] .starfield-sections > .sticky canvas {
-  opacity: .1;
-  filter: invert(1) sepia(.16) saturate(1.5) hue-rotate(180deg);
+  opacity: .75;
+  filter: none;
 }
 
 /* Exact Adisyon shader treatment for the light-theme hero and footer. */
@@ -682,7 +681,9 @@ p {
 }
 
 .marquee-row:hover .animate-marquee-left,
-.marquee-row:hover .animate-marquee-right {
+.marquee-row:hover .animate-marquee-right,
+.marquee-paused .animate-marquee-left,
+.marquee-paused .animate-marquee-right {
   animation-play-state: paused;
 }
 

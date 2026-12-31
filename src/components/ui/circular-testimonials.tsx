@@ -78,9 +78,10 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
   const [hoverPrev, setHoverPrev] = useState(false);
   const [hoverNext, setHoverNext] = useState(false);
   const [containerWidth, setContainerWidth] = useState(1200);
+  const [isVisible, setIsVisible] = useState(false);
 
   const imageContainerRef = useRef<HTMLDivElement>(null);
-  const autoplayIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const autoplayIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const testimonialsLength = useMemo(() => testimonials.length, [testimonials]);
   const activeTestimonial = useMemo(
@@ -88,29 +89,39 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
     [activeIndex, testimonials]
   );
 
-  // Responsive gap calculation
+  // Responsive gap calculation & visibility tracking
   useEffect(() => {
-    function handleResize() {
-      if (imageContainerRef.current) {
-        setContainerWidth(imageContainerRef.current.offsetWidth);
-      }
-    }
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    const el = imageContainerRef.current;
+    if (!el) return;
+    setContainerWidth(el.offsetWidth);
+
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      if (entry) setContainerWidth(entry.contentRect.width);
+    });
+    resizeObserver.observe(el);
+
+    const io = new IntersectionObserver(([entry]) => {
+      setIsVisible(entry?.isIntersecting ?? false);
+    });
+    io.observe(el);
+
+    return () => {
+      resizeObserver.disconnect();
+      io.disconnect();
+    };
   }, []);
 
-  // Autoplay
+  // Autoplay only while visible & tab active
   useEffect(() => {
-    if (autoplay && testimonialsLength > 0) {
-      autoplayIntervalRef.current = setInterval(() => {
-        setActiveIndex((prev) => (prev + 1) % testimonialsLength);
-      }, 4000);
-    }
+    if (!autoplay || testimonialsLength === 0 || !isVisible) return;
+    const tick = () => {
+      if (!document.hidden) setActiveIndex((prev) => (prev + 1) % testimonialsLength);
+    };
+    autoplayIntervalRef.current = setInterval(tick, 4000);
     return () => {
       if (autoplayIntervalRef.current) clearInterval(autoplayIntervalRef.current);
     };
-  }, [autoplay, testimonialsLength]);
+  }, [autoplay, testimonialsLength, isVisible]);
 
   // Navigation handlers
   const handleNext = useCallback(() => {
@@ -199,6 +210,8 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
               key={`${testimonial.name}-${index}`}
               src={testimonial.src}
               alt={testimonial.name}
+              loading="lazy"
+              decoding="async"
               className="absolute inset-0 w-full h-full object-cover object-center rounded-3xl border border-cyan-500/30 shadow-[0_10px_35px_rgba(0,0,0,0.6)] cursor-pointer"
               data-index={index}
               style={getImageStyle(index)}
@@ -237,30 +250,11 @@ export const CircularTestimonials: React.FC<CircularTestimonialsProps> = ({
               <motion.p
                 className="leading-relaxed font-light text-slate-200"
                 style={{ color: colorTestimony, fontSize: fontSizeQuote }}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: "easeOut" }}
               >
-                {activeTestimonial.quote.split(" ").map((word, i) => (
-                  <motion.span
-                    key={i}
-                    initial={{
-                      filter: "blur(10px)",
-                      opacity: 0,
-                      y: 5,
-                    }}
-                    animate={{
-                      filter: "blur(0px)",
-                      opacity: 1,
-                      y: 0,
-                    }}
-                    transition={{
-                      duration: 0.22,
-                      ease: "easeInOut",
-                      delay: 0.025 * i,
-                    }}
-                    style={{ display: "inline-block" }}
-                  >
-                    {word}&nbsp;
-                  </motion.span>
-                ))}
+                {activeTestimonial.quote}
               </motion.p>
 
               {activeTestimonial.socialLinks && (

@@ -41,7 +41,10 @@ const BackgroundCanvas: React.FC = () => {
     }));
 
     const render = () => {
-      if (!isVisible) return;
+      if (!isVisible || document.hidden) {
+        animFrameId = 0;
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
 
       particles.forEach((p) => {
@@ -66,19 +69,31 @@ const BackgroundCanvas: React.FC = () => {
 
     const observer = new IntersectionObserver((entries) => {
       isVisible = entries[0].isIntersecting;
-      if (isVisible) {
-        cancelAnimationFrame(animFrameId);
+      if (isVisible && !document.hidden && !animFrameId) {
         render();
+      } else if (!isVisible && animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = 0;
       }
     });
+
+    const handleVisibility = () => {
+      if (!document.hidden && isVisible && !animFrameId) render();
+      else if (document.hidden && animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     observer.observe(canvas);
     render();
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibility);
       observer.disconnect();
-      cancelAnimationFrame(animFrameId);
+      if (animFrameId) cancelAnimationFrame(animFrameId);
     };
   }, []);
 
@@ -170,6 +185,7 @@ const TimelineCard: React.FC<TimelineCardProps> = ({
             src={`/training-journey/step-${String(index + 1).padStart(2, '0')}-wide.webp`}
             alt={`${stepItem.title} training session`}
             loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
           />
           <div
@@ -252,10 +268,10 @@ const TimelineCard: React.FC<TimelineCardProps> = ({
         <AnimatePresence>
           {isExpanded && (
             <motion.div
-              initial={{ opacity: 0, height: 0, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, height: 'auto', filter: 'blur(0px)' }}
-              exit={{ opacity: 0, height: 0, filter: 'blur(4px)' }}
-              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
               className="overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
@@ -332,9 +348,15 @@ export const TrainingJourneySection: React.FC = () => {
       {/* Background Layer: Particle Canvas, Ambient Glow & Micro Streaks */}
       <BackgroundCanvas />
 
-      {/* Ambient Moving Glows */}
-      <div className="absolute top-1/4 left-1/4 w-[450px] h-[450px] bg-cyan-500/5 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-blue-600/5 rounded-full blur-[160px] pointer-events-none" />
+      {/* Ambient Soft Glows (zero blur-filter GPU cost) */}
+      <div
+        className="absolute top-1/4 left-1/4 w-[450px] h-[450px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(6,182,212,0.08) 0%, transparent 70%)' }}
+      />
+      <div
+        className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(37,99,235,0.07) 0%, transparent 70%)' }}
+      />
 
       {/* Tiny Streak Overlay */}
       <div

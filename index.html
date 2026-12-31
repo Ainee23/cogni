@@ -17,10 +17,31 @@
     <meta property="og:url" content="https://coggnisphere.com/" />
     <meta property="og:image" content="https://coggnisphere.com/logo-light.png" />
     
-    <!-- Google Fonts: Inter (300-700) & Instrument Serif (Italic 400) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Apply saved theme before first paint to prevent background flicker & wasted media downloads -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('coggnisphere-theme') === 'light' ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+          document.documentElement.style.colorScheme = t;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
+
+    <!-- Preconnect for fonts & dark-mode hero video stream -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://stream.mux.com" crossorigin />
+    <link rel="dns-prefetch" href="https://stream.mux.com" />
+
+    <!-- Google Fonts: non-blocking load -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    </noscript>
   </head>
   <body class="bg-bg text-text-primary antialiased selection:bg-slate-700 selection:text-white overflow-x-hidden">
     <div id="root"></div>

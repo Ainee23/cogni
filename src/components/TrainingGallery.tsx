@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Maximize2, Sparkles } from 'lucide-react';
 import { GALLERY_CONTENT } from '../data/content';
@@ -43,6 +43,7 @@ const MarqueeRow: React.FC<MarqueeRowProps> = ({ images, direction, onSelectImag
                 src={img.url}
                 alt={img.alt}
                 loading="lazy"
+                decoding="async"
                 style={{ objectPosition: (img as any).objectPosition || 'center 20%' }}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
               />
@@ -74,6 +75,18 @@ const MarqueeRow: React.FC<MarqueeRowProps> = ({ images, direction, onSelectImag
 
 export const TrainingGallery: React.FC = () => {
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
+  const [isVisible, setIsVisible] = useState(true);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => {
+      setIsVisible(entry?.isIntersecting ?? true);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const handlePrev = () => {
     if (activeImageIndex === null) return;
@@ -111,7 +124,7 @@ export const TrainingGallery: React.FC = () => {
   const row2Images = GALLERY_CONTENT.images.slice(8);
 
   return (
-    <section id="gallery" className="py-12 sm:py-16 lg:py-20 border-t border-white/10 bg-[#05090e] relative z-10 overflow-hidden h-auto">
+    <section ref={sectionRef} id="gallery" className="py-12 sm:py-16 lg:py-20 border-t border-white/10 bg-[#05090e] relative z-10 overflow-hidden h-auto">
       {/* Header Container */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-10 lg:px-16 relative z-10 mb-8 sm:mb-10">
         <motion.div
@@ -137,7 +150,7 @@ export const TrainingGallery: React.FC = () => {
       </div>
 
       {/* Dual Row Marquee Container sizing directly to content */}
-      <div className="relative w-full h-auto overflow-hidden flex flex-col gap-6">
+      <div className={`relative w-full h-auto overflow-hidden flex flex-col gap-6 ${isVisible ? '' : 'marquee-paused'}`}>
         {/* Left & Right Edge Vignettes */}
         <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-32 bg-gradient-to-r from-[#05090e] to-transparent z-20" />
         <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-32 bg-gradient-to-l from-[#05090e] to-transparent z-20" />

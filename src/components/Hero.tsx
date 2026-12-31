@@ -1,9 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Bot, Zap, TrendingUp, FileSpreadsheet, BarChart3, HeartHandshake } from 'lucide-react';
 import { HERO_CONTENT } from '../data/content';
 import { ShaderBackground } from './ui/adisyon-shader';
-import Hls from 'hls.js';
 
 const HLS_URL = 'https://stream.mux.com/Aa02T7oM1wH5Mk5EEVDYhbZ1ChcdhRsS2m1NYyx4Ua1g.m3u8';
 
@@ -23,59 +22,103 @@ const serviceIcons: Record<string, React.ReactNode> = {
 export const Hero: React.FC<HeroProps> = ({ onSelectService }) => {
   const heroRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
 
-  // Background Video HLS Setup
+  // Background Video HLS Setup (lazy-loaded only in dark mode, paused offscreen)
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
-    let hls: Hls | null = null;
+    const section = heroRef.current;
+    if (!video || !section) return;
 
-    if (Hls.isSupported()) {
-      hls = new Hls({
+    let cancelled = false;
+    let initialized = false;
+    let isVisible = true;
+    let hls: { destroy: () => void } | null = null;
+
+    const isDarkTheme = () => document.documentElement.dataset.theme !== 'light';
+
+    const playIfAllowed = () => {
+      if (isDarkTheme() && isVisible && !document.hidden) {
+        video.play().catch(() => {});
+      }
+    };
+
+    const setupHls = async () => {
+      if (initialized || cancelled || !isDarkTheme()) return;
+      initialized = true;
+
+      if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = HLS_URL;
+        video.addEventListener('loadedmetadata', playIfAllowed, { once: true });
+        return;
+      }
+
+      const { default: Hls } = await import('hls.js');
+      if (cancelled || !isDarkTheme() || !Hls.isSupported()) return;
+
+      const instance = new Hls({
         capLevelToPlayerSize: true,
         autoStartLoad: true,
+        maxBufferLength: 10,
+        maxMaxBufferLength: 20,
       });
-      hls.loadSource(HLS_URL);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        video.play().catch(() => {});
-      });
-    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = HLS_URL;
-      video.addEventListener('loadedmetadata', () => {
-        video.play().catch(() => {});
-      }, { once: true });
-    }
+      hls = instance;
+      instance.loadSource(HLS_URL);
+      instance.attachMedia(video);
+      instance.on(Hls.Events.MANIFEST_PARSED, playIfAllowed);
+    };
 
-    const handleVisibility = () => (document.hidden ? video.pause() : video.play().catch(() => {}));
+    const handleVisibility = () => {
+      if (document.hidden || !isVisible || !isDarkTheme()) video.pause();
+      else playIfAllowed();
+    };
+
+    const io = new IntersectionObserver(([entry]) => {
+      isVisible = entry?.isIntersecting ?? true;
+      if (isVisible) playIfAllowed();
+      else video.pause();
+    });
+    io.observe(section);
+
+    const themeObserver = new MutationObserver(() => {
+      if (isDarkTheme()) {
+        if (!initialized) void setupHls();
+        else playIfAllowed();
+      } else {
+        video.pause();
+      }
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
     document.addEventListener('visibilitychange', handleVisibility);
+    void setupHls();
 
     return () => {
+      cancelled = true;
+      io.disconnect();
+      themeObserver.disconnect();
       document.removeEventListener('visibilitychange', handleVisibility);
-      if (hls) {
-        hls.destroy();
-      }
+      hls?.destroy();
     };
   }, []);
 
-  // GSAP Reveal Animation
+  // GSAP Reveal Animation (pure GPU opacity + transform — no blur filter lag)
   useEffect(() => {
     const context = gsap.context(() => {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const targets = gsap.utils.toArray<HTMLElement>('[data-hero-reveal]');
       if (reduced) {
-        gsap.set(targets, { autoAlpha: 1, y: 0, filter: 'none' });
+        gsap.set(targets, { autoAlpha: 1, y: 0 });
         return;
       }
-      gsap.set(targets, { autoAlpha: 0, y: 20, filter: 'blur(8px)' });
+      gsap.set(targets, { autoAlpha: 0, y: 18 });
       gsap.to(targets, {
         autoAlpha: 1,
         y: 0,
-        filter: 'blur(0px)',
-        duration: 0.65,
-        stagger: 0.08,
+        duration: 0.55,
+        stagger: 0.06,
         ease: 'power3.out',
-        clearProps: 'filter',
+        clearProps: 'transform',
       });
     }, heroRef);
     return () => context.revert();
@@ -107,7 +150,11 @@ export const Hero: React.FC<HeroProps> = ({ onSelectService }) => {
           muted
           loop
           playsInline
-          className="hero-background-video absolute left-1/2 top-1/2 min-h-full min-w-full -translate-x-1/2 -translate-y-1/2 object-cover opacity-90 transition-opacity duration-700"
+          preload="none"
+          onPlaying={() => setVideoReady(true)}
+          className={`hero-background-video absolute left-1/2 top-1/2 min-h-full min-w-full -translate-x-1/2 -translate-y-1/2 object-cover transition-opacity duration-700 ${
+            videoReady ? 'opacity-90' : 'opacity-0'
+          }`}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-bg/95" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-bg to-transparent" />

@@ -54,6 +54,28 @@ export default defineConfig(({ mode }) => {
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    target: 'es2020',
+    cssCodeSplit: true,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/framer-motion/')) {
+            return 'motion-vendor';
+          }
+          if (id.includes('node_modules/gsap/')) {
+            return 'gsap-vendor';
+          }
+          if (id.includes('node_modules/hls.js/')) {
+            return 'hls-vendor';
+          }
+        },
+      },
+    },
+  },
   server: {
     watch: {
       ignored: [

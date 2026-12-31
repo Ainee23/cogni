@@ -1,50 +1,79 @@
-import React, { useState, useEffect } from 'react';
-import Lenis from 'lenis';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import 'lenis/dist/lenis.css';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { ClientLogoStrip } from './components/ClientLogoStrip';
-import { MainServicesSection } from './components/MainServicesSection';
-import { ServiceDetailsModal } from './components/ServiceDetailsModal';
-import { TrainingJourneySection } from './components/TrainingJourneySection';
-import { TrainingGallery } from './components/TrainingGallery';
-import { TrainersGrid } from './components/TrainersGrid';
-import { WhyChooseUsSection } from './components/WhyChooseUsSection';
-import { TestimonialsSection } from './components/TestimonialsSection';
-import { ContactForm } from './components/ContactForm';
-import { ContactFooter } from './components/ContactFooter';
 import { Starfield } from './components/ui/starfield-1';
 import { FloatingThemeControls } from './components/FloatingThemeControls';
 import { MAIN_SERVICES, ServiceDetail } from './data/content';
+
+const MainServicesSection = lazy(() =>
+  import('./components/MainServicesSection').then((m) => ({ default: m.MainServicesSection })),
+);
+const ServiceDetailsModal = lazy(() =>
+  import('./components/ServiceDetailsModal').then((m) => ({ default: m.ServiceDetailsModal })),
+);
+const TrainingJourneySection = lazy(() =>
+  import('./components/TrainingJourneySection').then((m) => ({ default: m.TrainingJourneySection })),
+);
+const TrainingGallery = lazy(() =>
+  import('./components/TrainingGallery').then((m) => ({ default: m.TrainingGallery })),
+);
+const TrainersGrid = lazy(() =>
+  import('./components/TrainersGrid').then((m) => ({ default: m.TrainersGrid })),
+);
+const WhyChooseUsSection = lazy(() =>
+  import('./components/WhyChooseUsSection').then((m) => ({ default: m.WhyChooseUsSection })),
+);
+const TestimonialsSection = lazy(() =>
+  import('./components/TestimonialsSection').then((m) => ({ default: m.TestimonialsSection })),
+);
+const ContactForm = lazy(() =>
+  import('./components/ContactForm').then((m) => ({ default: m.ContactForm })),
+);
+const ContactFooter = lazy(() =>
+  import('./components/ContactFooter').then((m) => ({ default: m.ContactFooter })),
+);
 
 export function App() {
   const [activeModalService, setActiveModalService] = useState<ServiceDetail | null>(null);
   const [selectedContactService, setSelectedContactService] = useState<string>('');
 
-  // Smooth Scroll Setup with Lenis (Apple / Linear.app inertia feel)
+  // Smooth Scroll Setup with Lenis on fine-pointer desktop only (native momentum scroll on mobile/touch)
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+    if (reducedMotion || isTouchDevice) return;
 
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      wheelMultiplier: 1.0,
-      touchMultiplier: 1.2,
+    let cancelled = false;
+    let rafId = 0;
+    let destroyLenis: (() => void) | null = null;
+
+    void import('lenis').then(({ default: Lenis }) => {
+      if (cancelled) return;
+      const lenis = new Lenis({
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true,
+        wheelMultiplier: 1.0,
+        touchMultiplier: 1.0,
+      });
+
+      const raf = (time: number) => {
+        lenis.raf(time);
+        rafId = requestAnimationFrame(raf);
+      };
+      rafId = requestAnimationFrame(raf);
+
+      destroyLenis = () => {
+        cancelAnimationFrame(rafId);
+        lenis.destroy();
+      };
     });
 
-    let rafId: number;
-    function raf(time: number) {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    }
-
-    rafId = requestAnimationFrame(raf);
-
     return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
+      cancelled = true;
+      destroyLenis?.();
     };
   }, []);
 
@@ -86,42 +115,50 @@ export function App() {
             {/* 3. Trusted by Businesses */}
             <ClientLogoStrip />
 
-            {/* 4. Main Services */}
-            <MainServicesSection
-              activeModalService={activeModalService}
-              onSelectService={(svc) => setActiveModalService(svc)}
-            />
+            <Suspense fallback={<div className="min-h-[60vh]" aria-hidden="true" />}>
+              {/* 4. Main Services */}
+              <MainServicesSection
+                activeModalService={activeModalService}
+                onSelectService={(svc) => setActiveModalService(svc)}
+              />
 
-            {/* 5. Employee Training Journey */}
-            <TrainingJourneySection />
+              {/* 5. Employee Training Journey */}
+              <TrainingJourneySection />
 
-            {/* 6. Corporate Training Gallery */}
-            <TrainingGallery />
+              {/* 6. Corporate Training Gallery */}
+              <TrainingGallery />
 
-            {/* 7. Trainers and Staff */}
-            <TrainersGrid />
+              {/* 7. Trainers and Staff */}
+              <TrainersGrid />
 
-            {/* 8. Why Choose Us */}
-            <WhyChooseUsSection />
+              {/* 8. Why Choose Us */}
+              <WhyChooseUsSection />
 
-            {/* 9. Client Testimonials */}
-            <TestimonialsSection />
+              {/* 9. Client Testimonials */}
+              <TestimonialsSection />
 
-            {/* 10. Contact and Consultation */}
-            <ContactForm selectedService={selectedContactService} />
+              {/* 10. Contact and Consultation */}
+              <ContactForm selectedService={selectedContactService} />
+            </Suspense>
           </div>
         </div>
       </main>
 
-      {/* Service Details Modal */}
-      <ServiceDetailsModal
-        service={activeModalService}
-        onClose={() => setActiveModalService(null)}
-        onEnquire={handleEnquireFromModal}
-      />
+      {/* Service Details Modal (only downloaded when opened) */}
+      {activeModalService && (
+        <Suspense fallback={null}>
+          <ServiceDetailsModal
+            service={activeModalService}
+            onClose={() => setActiveModalService(null)}
+            onEnquire={handleEnquireFromModal}
+          />
+        </Suspense>
+      )}
 
       {/* 11. Footer */}
-      <ContactFooter />
+      <Suspense fallback={null}>
+        <ContactFooter />
+      </Suspense>
       <FloatingThemeControls />
     </div>
   );

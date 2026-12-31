@@ -9,27 +9,52 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const scrolled = window.scrollY > 250;
-      setIsScrolledPastHero(scrolled);
+    let rafPending = false;
+    let sectionBounds: { name: string; top: number; bottom: number }[] = [];
 
-      // ScrollSpy logic for active nav item
-      const scrollPosition = window.scrollY + 200;
-      for (const item of NAV_ITEMS) {
+    const measureSections = () => {
+      sectionBounds = NAV_ITEMS.map((item) => {
         const el = document.getElementById(item.target);
-        if (el) {
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (scrollPosition >= top && scrollPosition < top + height) {
-            setActiveNav(item.name);
-            break;
-          }
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        const top = rect.top + window.scrollY;
+        return { name: item.name, top, bottom: top + rect.height };
+      }).filter((entry): entry is { name: string; top: number; bottom: number } => entry !== null);
+    };
+
+    const updateFromScroll = () => {
+      rafPending = false;
+      const y = window.scrollY;
+      setIsScrolledPastHero((prev) => {
+        const next = y > 250;
+        return prev === next ? prev : next;
+      });
+
+      const scrollPosition = y + 200;
+      for (const sec of sectionBounds) {
+        if (scrollPosition >= sec.top && scrollPosition < sec.bottom) {
+          setActiveNav((prev) => (prev === sec.name ? prev : sec.name));
+          break;
         }
       }
     };
 
+    const handleScroll = () => {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(updateFromScroll);
+    };
+
+    measureSections();
+    const resizeObserver = new ResizeObserver(measureSections);
+    resizeObserver.observe(document.body);
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    updateFromScroll();
+
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, []);
 
   useEffect(() => {
