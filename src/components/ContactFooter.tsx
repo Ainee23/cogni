@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { MessageSquare, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { FOOTER_CONTENT } from '../data/content';
 import { ShaderBackground } from './ui/adisyon-shader';
+import { SeamlessLoopVideo } from './ui/seamless-loop-video';
 
 export const ContactFooter: React.FC = () => {
   const [whatsAppUrl, setWhatsAppUrl] = useState('');
@@ -69,10 +70,15 @@ export const ContactFooter: React.FC = () => {
 
   return (
     <footer aria-label="Footer" className="site-footer relative bg-bg pt-20 pb-12 overflow-hidden border-t border-stroke/50 z-10">
-      {/* 1. Animated Shader Background (Mirrored vertically using scale-y-[-1]) */}
+      {/* 1. Cosmic MP4 seamless loop in dark mode (flipped vertically), Adisyon WebGL shader in light mode */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
-        <ShaderBackground className="theme-adisyon-shader absolute inset-0 h-full w-full scale-y-[-1]" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/42 to-black/70" />
+        <div className="hero-cosmic-fallback absolute inset-0" />
+        <SeamlessLoopVideo flipY crossfadeSeconds={1.4} rootMargin="500px" />
+        <ShaderBackground
+          enableInDark={false}
+          className="theme-adisyon-shader hero-light-shader absolute inset-0 h-full w-full scale-y-[-1]"
+        />
+        <div className="footer-cosmic-overlay absolute inset-0" />
         <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-bg to-transparent" />
       </div>
 
